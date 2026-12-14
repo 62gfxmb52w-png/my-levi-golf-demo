@@ -21,6 +21,8 @@ case 'gold':notes([659,831,988,1319,1661],.10);break;
 case 'double':notes([523,659,784,1047,784,1319],.085);break;
 case 'fall':tone(510,95,.24,0,'triangle',.055);break;
 case 'miss':notes([310,233,165],.10,.07);break;
+case 'doglaugh':for(let i=0;i<5;i++){tone(i%2?340:410,190,.09,.30+i*.15,'square',.065);tone(145,95,.07,.30+i*.15,'triangle',.04)}break;
+case 'dogcheer':tone(210,390,.09,.22,'triangle',.07);tone(235,440,.09,.39,'triangle',.07);break;
 case 'escape':tone(290,155,.16,0,'sawtooth',.045);break;
 case 'quack':tone(250,135,.11,0,'sawtooth',.045);tone(215,125,.09,.13,'square',.025);break;
 case 'wing':noise(.035,.025);break;
@@ -53,6 +55,34 @@ let rankState=DuckRanks.load(rankStorage),activeName='',activeMode='',roundSaved
 function renderRanks(){el('rankmode').textContent=({kids:'HELPPO',classic:'CLASSIC',double:'DOUBLE'})[mode]+' • DEMO';const body=el('rankrows');body.replaceChildren();for(let i=0;i<5;i++){const tr=document.createElement('tr'),r=rankState.data[mode][i];for(const s of [String(i+1)+'.',r?r.name:'—',r?String(r.score):'—']){const td=document.createElement('td');td.textContent=s;tr.appendChild(td)}body.appendChild(tr)}el('rankstorage').textContent=rankState.ok?'Tämän laitteen ennätykset • paras tulos / pelaaja':'Tallennus ei käytettävissä – tulokset vain tämän istunnon ajan'}
 function saveRound(){if(roundSaved||!activeName||balls!==0)return;roundSaved=true;if(DuckRanks.insert(rankState.data,activeMode,activeName,score)){rankState.ok=DuckRanks.save(rankStorage,rankState.data);renderRanks()}}
 
+/* Original pixel-art caddie dog. Reactions are cosmetic, never alter scores or shot detection. */
+const DogReaction=(()=>{
+ const taunts=['OHI MENI!','HUPSISTA!','SORSALLA OLI KIIRE!','HYVA HARJOITUSLYONTI!','MAILASSA VIKA?','EI SE OLLUT EDES LAHELLA!'];
+ const cheers=['HYVA LYONTI!','HAU HAU!','SIINA OLI TARKKUUTTA!'];
+ let current=null,lastTaunt=-1;
+ function trigger(hit,count){let choices=hit?cheers:taunts;let i=Math.floor(Math.random()*choices.length);if(!hit&&i===lastTaunt)i=(i+1)%choices.length;if(!hit)lastTaunt=i;current={age:0,hit:!!hit,line:count>1?'TUPLAOSUMA!':choices[i],duration:hit?1.35:2.05};return current}
+ function step(dt){if(current){current.age+=dt;if(current.age>=current.duration)current=null}}
+ function reset(){current=null;lastTaunt=-1}
+ function active(){return !!current}
+ function draw(g){if(!current)return;const d=current,u=Math.min(1,d.age/.22,(d.duration-d.age)/.28),rise=Math.max(0,u),x=62,y=320-65*rise+(d.hit?Math.abs(Math.sin(d.age*16))*3:Math.sin(d.age*22)*3);
+ g.save();g.translate(Math.round(x),Math.round(y));g.beginPath();g.rect(-62,-120,480,120+(320-y));g.clip();
+ const R=(a,b,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(a),Math.round(b),w,h)};
+ // silhouette, floppy ears, caramel coat, chest, muzzle and expressive eyebrows
+ R(-20,-8,40,47,'#382923');R(-17,-5,34,41,'#b67b45');R(-10,14,20,25,'#f1cc91');
+ R(-25,-29,13,35,'#382923');R(12,-29,13,35,'#382923');R(-22,-25,8,27,'#71472d');R(15,-25,8,27,'#71472d');
+ R(-17,-34,34,40,'#382923');R(-13,-31,26,34,'#c98f52');R(-9,-25,18,8,'#e0ad6c');
+ R(-12,-19,8,7,'#fff2cc');R(4,-19,8,7,'#fff2cc');R(-8,-18,3,5,'#27251e');R(5,-18,3,5,'#27251e');
+ R(-13,-23,10,3,'#382923');R(3,-23,10,3,'#382923');
+ R(-12,-9,24,16,'#f3d9a7');R(-5,-11,10,6,'#332823');
+ if(d.hit){R(-7,1,14,5,'#382923');R(-3,4,6,5,'#d76568');R(16,15,12,8,'#b67b45');R(24,7,5,12,'#e0ad6c')}
+ else{R(-12,-1,24,10,'#382923');R(-9,0,18,4,'#fff2cc');R(-5,5,10,3,'#d76568');let paw=Math.sin(d.age*22)*2;R(-24,15+paw,12,12,'#b67b45');R(12,15-paw,12,12,'#b67b45')}
+ R(-20,33,16,8,'#e0ad6c');R(4,33,16,8,'#e0ad6c');
+ g.restore();
+ if(rise>.7){const bx=98,by=250;g.save();g.font='bold 11px monospace';let w=Math.min(275,Math.max(110,g.measureText(d.line).width+18));g.fillStyle='#19291e';g.fillRect(bx,by,w,26);g.strokeStyle=d.hit?'#d3e77a':'#ffe3a2';g.lineWidth=2;g.strokeRect(bx,by,w,26);g.beginPath();g.moveTo(bx,by+10);g.lineTo(bx-9,by+17);g.lineTo(bx,by+20);g.fillStyle='#19291e';g.fill();g.fillStyle='#fff4d0';g.textAlign='left';g.fillText(d.line,bx+9,by+17);g.restore()}
+ }
+ return {trigger,step,reset,active,draw};
+})();
+
 const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(Math.floor(x),Math.floor(y),w,h)};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mult=()=>streak>=10?5:streak>=5?3:streak>=3?2:1;
@@ -66,22 +96,23 @@ rect(0,0,480,320,'#83cce6');for(let i=0;i<4;i++){let x=[28,154,290,415][i];rect(
 g.fillStyle='#809eaa';g.beginPath();g.moveTo(0,191);g.lineTo(90,120);g.lineTo(156,159);g.lineTo(270,104);g.lineTo(400,165);g.lineTo(480,130);g.lineTo(480,220);g.closePath();g.fill();
 rect(0,202,480,118,'#8bad42');for(let i=0;i<15;i++)tree(i*35,187,.8+i%3*.14);rect(0,253,480,67,'#507a37');for(let i=0;i<145;i++)rect(i*47%480,253+i*23%67,3,7,'#345e30');rect(193,293,94,27,'#91b44d');rect(237,294,6,6,'#fff');rect(238,300,4,5,'#e0ad5b');
 for(let d of ducks)bird(d);
+if(running)DogReaction.draw(g);
 for(let i=1;i<trail.length;i++){let a=trail[i-1],b=trail[i];g.lineCap='round';g.globalAlpha=clamp(b.life,0,1);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.strokeStyle='#ffdf55';g.lineWidth=5;g.stroke();g.strokeStyle='#ffffff';g.lineWidth=1.8;g.stroke();g.globalAlpha=1}
 if(shot){let p=pos(shot,clamp(shot.age/shot.duration,0,1));g.fillStyle='white';g.beginPath();g.arc(p.x,p.y,4,0,Math.PI*2);g.fill()}
 for(let f of effects){g.save();g.globalAlpha=clamp(1-f.age/1.6,0,1);let r=15+f.age*50;g.strokeStyle='#fff4a8';g.lineWidth=3;g.beginPath();g.arc(f.x,f.y,r,0,Math.PI*2);g.stroke();for(let i=0;i<10;i++){let a=i*Math.PI/5;rect(f.x+Math.cos(a)*r-2,f.y+Math.sin(a)*r-2,5,5,i%2?'#fff':'#ffe05b')}let y=Math.max(24,f.y-26-f.age*25),x=clamp(f.x,85,395);g.textAlign='center';g.font='bold 27px monospace';g.strokeStyle='#203324';g.lineWidth=5;g.strokeText('+'+f.points,x,y);g.fillStyle='#ffe45c';g.fillText('+'+f.points,x,y);g.font='bold 12px monospace';g.lineWidth=3;g.strokeText(f.label,x,y+17);g.fillStyle='#fff';g.fillText(f.label,x,y+17);g.restore()}
 if(!running){rect(35,65,410,178,'#15281e');g.strokeStyle='#b9da73';g.lineWidth=2;g.strokeRect(40,70,400,168);g.textAlign='center';g.font='bold 30px monospace';g.fillStyle='#e2f17c';g.fillText("DUCK GOLF '86",240,108);g.font='bold 17px monospace';g.fillStyle='#ffe3a2';g.fillText('ARCADE EDITION',240,138);g.font='13px monospace';g.fillStyle='#fff';g.fillText(balls===0?'LOPPUTULOS: '+score+' P':'TAHTAA • LYO • OSU',240,177);g.fillText('LEVI GOLF',240,211)}}
 function end(){DuckAudio.play('end');running=false;saveRound();el('playername').disabled=false;ducks=[];el('status').textContent=activeName+': '+score+' pistettä · '+hits+' osumaa';el('start').textContent='PELAA UUDELLEEN'}
 function frame(now){let dt=Math.min(.05,(now-last)/1000||0);last=now;t+=dt;
-if(running){if(ducks.some(d=>!d.hit&&d.x>0&&d.x<480)){if(t>nextBirdSound){DuckAudio.play('quack');nextBirdSound=t+2.6+Math.random()*2}if(t>nextWingSound){DuckAudio.play('wing');nextWingSound=t+.34}}ducks=ducks.map(d=>{d.age+=dt;if(d.hit){d.y+=dt*180;d.rot+=dt*3;if(d.y>335)return spawn()}else{d.x+=d.v*dt;d.y=d.base+Math.sin(d.age*2.7+d.phase)*18;if(d.x>540||d.x<-60){DuckAudio.play('escape');return spawn()}}return d});
+if(running){DogReaction.step(dt);if(ducks.some(d=>!d.hit&&d.x>0&&d.x<480)){if(t>nextBirdSound){DuckAudio.play('quack');nextBirdSound=t+2.6+Math.random()*2}if(t>nextWingSound){DuckAudio.play('wing');nextWingSound=t+.34}}ducks=ducks.map(d=>{d.age+=dt;if(d.hit){d.y+=dt*180;d.rot+=dt*3;if(d.y>335)return spawn()}else{d.x+=d.v*dt;d.y=d.base+Math.sin(d.age*2.7+d.phase)*18;if(d.x>540||d.x<-60){DuckAudio.play('escape');return spawn()}}return d});
 if(shot){let old=pos(shot,clamp(shot.age/shot.duration,0,1));shot.age+=dt;let p=pos(shot,clamp(shot.age/shot.duration,0,1));trail.push({x:p.x,y:p.y,life:1.6});
 for(let d of ducks){if(d.hit)continue;let vx=p.x-old.x,vy=p.y-old.y,q=clamp(((d.x-old.x)*vx+(d.y-old.y)*vy)/(vx*vx+vy*vy||1),0,1);let dx=old.x+q*vx-d.x,dy=old.y+q*vy-d.y;let err=Math.sqrt(dx*dx+dy*dy)/d.scale;
 if(err<21){d.hit=true;shot.count++;hits++;let perfect=err<7;let base=100+(perfect?150:0)+(d.type==='far'?100:d.type==='fast'?100:d.type==='gold'?500:0)+(shot.count===2?300:0);let cm=streak+1>=10?5:streak+1>=5?3:streak+1>=3?2:1;let points=base*level*cm;score+=points;let label=shot.count===2?'DOUBLE HIT!':d.type==='gold'?'GOLDEN DUCK!':perfect?'PERFECT HIT!':d.type==='far'?'LONG SHOT!':d.type==='fast'?'SPEED BONUS!':'OSUMA!';DuckAudio.play(shot.count===2?'double':d.type==='gold'?'gold':perfect?'perfect':'hit');DuckAudio.play('fall');effects.push({x:d.x,y:d.y,age:0,points,label});el('status').textContent=label+' +'+points+' · ×'+cm;update()}}
-if(shot.age>=shot.duration){if(shot.count){let prev=level,oldMult=mult();streak++;level=1+Math.floor(hits/3);if(mult()>oldMult)DuckAudio.play('combo');else if(level>prev)DuckAudio.play('round')}else{DuckAudio.play('miss');streak=0;el('status').textContent='OHI! Osumaputki katkesi.'}shot=null;update()}}
-for(let p of trail)p.life-=dt;trail=trail.filter(p=>p.life>0);for(let f of effects)f.age+=dt;effects=effects.filter(f=>f.age<1.6);if(balls===0&&!shot&&!effects.length&&!trail.length)end()}
+if(shot.age>=shot.duration){DogReaction.trigger(shot.count>0,shot.count);DuckAudio.play(shot.count?'dogcheer':'doglaugh');if(shot.count){let prev=level,oldMult=mult();streak++;level=1+Math.floor(hits/3);if(mult()>oldMult)DuckAudio.play('combo');else if(level>prev)DuckAudio.play('round')}else{DuckAudio.play('miss');streak=0;el('status').textContent='OHI! Osumaputki katkesi.'}shot=null;update()}}
+for(let p of trail)p.life-=dt;trail=trail.filter(p=>p.life>0);for(let f of effects)f.age+=dt;effects=effects.filter(f=>f.age<1.6);if(balls===0&&!shot&&!effects.length&&!trail.length&&!DogReaction.active())end()}
 scene();requestAnimationFrame(frame)}
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{if(running)return;mode=b.dataset.mode;renderRanks();document.querySelectorAll('.mode').forEach(v=>v.classList.toggle('active',v===b));el('status').textContent=mode==='double'?'Kaksi sorsaa – tuplaosumat':mode==='kids'?'Suuremmat ja hitaammat sorsat':'Klassinen sorsajahti'});
 el('mute').onclick=()=>{DuckAudio.unlock();let b=el('mute'),m=b.getAttribute('aria-pressed')!=='true';DuckAudio.setMute(m);b.setAttribute('aria-pressed',String(m));b.textContent=m?'ÄÄNET OFF':'ÄÄNET ON'};el('volume').oninput=()=>DuckAudio.setVolume(Number(el('volume').value)/100);document.addEventListener('visibilitychange',()=>{if(document.hidden)DuckAudio.stop()});
-el('start').onclick=()=>{if(running&&!window.confirm('Keskeytetäänkö nykyinen kierros ilman tuloksen tallennusta?'))return;const name=DuckRanks.clean(el('playername').value);if(!name){el('status').textContent='Syötä nimi tai nimimerkki ennen pelin aloittamista';el('playername').focus();return}activeName=name;activeMode=mode;roundSaved=false;el('playername').value=name;el('playername').disabled=true;DuckAudio.unlock();DuckAudio.stop();DuckAudio.play('start');nextBirdSound=t+1.5;nextWingSound=t+.5;score=0;level=1;balls=10;hits=0;streak=0;running=true;shot=null;trail=[];effects=[];ducks=Array.from({length:mode==='double'?2:1},spawn);update();el('status').textContent='Tähtää lentävään sorsaan';el('start').textContent='ALOITA UUDELLEEN'};
-c.addEventListener('pointerdown',e=>{if(!running||balls<=0||shot)return;let r=c.getBoundingClientRect();let x=(e.clientX-r.left)*480/r.width,y=(e.clientY-r.top)*320/r.height;DuckAudio.unlock();DuckAudio.play('shot');balls--;trail=[{x:240,y:294,life:1.6}];shot={x,y,age:0,duration:.48,count:0};el('status').textContent='PALLO ILMASSA';update()});
+el('start').onclick=()=>{if(running&&!window.confirm('Keskeytetäänkö nykyinen kierros ilman tuloksen tallennusta?'))return;const name=DuckRanks.clean(el('playername').value);if(!name){el('status').textContent='Syötä nimi tai nimimerkki ennen pelin aloittamista';el('playername').focus();return}activeName=name;activeMode=mode;roundSaved=false;el('playername').value=name;el('playername').disabled=true;DuckAudio.unlock();DuckAudio.stop();DogReaction.reset();DuckAudio.play('start');nextBirdSound=t+1.5;nextWingSound=t+.5;score=0;level=1;balls=10;hits=0;streak=0;running=true;shot=null;trail=[];effects=[];ducks=Array.from({length:mode==='double'?2:1},spawn);update();el('status').textContent='Tähtää lentävään sorsaan';el('start').textContent='ALOITA UUDELLEEN'};
+c.addEventListener('pointerdown',e=>{if(!running||balls<=0||shot)return;DogReaction.reset();let r=c.getBoundingClientRect();let x=(e.clientX-r.left)*480/r.width,y=(e.clientY-r.top)*320/r.height;DuckAudio.unlock();DuckAudio.play('shot');balls--;trail=[{x:240,y:294,life:1.6}];shot={x,y,age:0,duration:.48,count:0};el('status').textContent='PALLO ILMASSA';update()});
 renderRanks();scene();requestAnimationFrame(frame);
 </script></body></html>
